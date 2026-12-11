@@ -1,10 +1,10 @@
 # codexp
 
-codexp is a Go ACP proxy for Zed. For eligible prompts, an LLM in a separate Codex session assesses the task's difficulty and selects a model and reasoning level from the options available to the conversation. The Zed conversation stays in the same `codex-acp` session.
+codexp is a Go proxy for the Agent Client Protocol (ACP). For eligible prompts, an LLM in a separate Codex session assesses the task's difficulty and selects a model and reasoning level from the options available to the conversation. The conversation stays in the same `codex-acp` session.
 
 ```text
-Zed ── ACP ── codexp ── ACP ── codex-acp ── Codex
-                 └── codex exec ── model selection
+ACP client ── ACP ── codexp ── ACP ── codex-acp ── Codex
+                       └── codex exec ── model selection
 ```
 
 ## Setup
@@ -17,7 +17,11 @@ npm install -g @agentclientprotocol/codex-acp
 codex login
 ```
 
-Add this configuration to Zed and replace the placeholder paths with absolute paths. If your settings already contain `agent_servers`, add the `CodexP` entry to that object. Open the Agent Panel and select **CodexP** when starting a new thread. [Zed external agent configuration](https://zed.dev/docs/ai/external-agents#custom-agents)
+Register `codexp` as a custom agent in an ACP client that supports launching local agents over standard input and output. Replace the placeholder paths with absolute paths.
+
+### Zed configuration example
+
+Add the `CodexP` entry under `agent_servers` in your Zed settings. Then select **CodexP** when starting a new thread in the Agent Panel. [Zed custom agent documentation](https://zed.dev/docs/ai/external-agents#custom-agents)
 
 ```json
 {
@@ -34,20 +38,20 @@ Add this configuration to Zed and replace the placeholder paths with absolute pa
 }
 ```
 
-If Zed cannot find Node.js for the npm adapter, pass the absolute path to the Node.js executable as `--adapter` and append `"--", "/absolute/path/to/codex-acp"` to the argument list.
+If Node.js is unavailable on the client's `PATH`, pass the absolute path to the Node.js executable as `--adapter` and append `"--", "/absolute/path/to/codex-acp"` to the argument list.
 
 ## Model selection
 
 - Use `--classifier-model MODEL` to select a classifier available on your plan. Codex uses its default model when you omit this flag.
 - Routing requires an idle session, text that does not start with `/`, a supported ACP protocol version, and advertised model choices. Other prompts are forwarded without classification.
 - The default timeout for classification and configuration changes is `--timeout 20s`. If classification fails or the selected model is unavailable, codexp forwards the original prompt once using the adapter's current settings.
-- Zed shows a `CodexP · Model: … · Reasoning: …` line at the start of the live reply for each idle-session text turn with known settings, including fallback to the adapter's current settings. The line includes the reasoning level when the adapter reports it. If a configuration write is still awaiting confirmation at timeout, codexp forwards the prompt without a model label and pauses automatic selection for that session until the settings are confirmed.
+- codexp sends a `CodexP · Model: … · Reasoning: …` line at the start of the live reply for each idle-session text turn with known settings, including fallback to the adapter's current settings. The line includes the reasoning level when the adapter reports it. If a configuration write is still awaiting confirmation at timeout, codexp forwards the prompt without a model label and pauses automatic selection for that session until the settings are confirmed.
 - Use `--history 0` to give the classifier only the current prompt. The flag accepts values from 0 to 8 and defaults to 3. The classifier receives up to the first 12 KB of the current prompt text and the first 2 KB of each retained recent user message in the same session. Image and resource ACP blocks pass through to the original Codex session.
 - Classification runs in an ephemeral Codex session with tools disabled and a temporary working directory. When you sign in with ChatGPT, both classification and execution count toward your plan's usage allowance. codexp logs model selections to standard error and omits prompt text.
 - codexp removes `OPENAI_API_KEY` and `CODEX_API_KEY` from the environment of both the classifier and adapter. Sign in with `codex login` before use.
 
 ## Protocol support
 
-codexp supports model and reasoning level settings in ACP v1 and v2. It forwards permission requests and response streams between the adapter and Zed. This release implements per-turn model selection. Draft evaluation and parallel review for the same prompt remain unimplemented.
+codexp supports model and reasoning level settings in ACP v1 and v2. It forwards permission requests and response streams between the adapter and the ACP client. This release implements per-turn model selection. Draft evaluation and parallel review for the same prompt remain unimplemented.
 
-The classifier architecture draws on Codex Smart Router, the ACP configuration flow on acp-openai-proxy, and the Zed integration on co:op. [Codex Smart Router](https://github.com/giovannimirarchi420/codex-smart-router) · [acp-openai-proxy](https://github.com/jetnet/acp-openai-proxy) · [co:op](https://coop.dryga.com/integrations.html)
+The classifier architecture draws on Codex Smart Router, the ACP configuration flow on acp-openai-proxy, and the editor integration on co:op. [Codex Smart Router](https://github.com/giovannimirarchi420/codex-smart-router) · [acp-openai-proxy](https://github.com/jetnet/acp-openai-proxy) · [co:op](https://coop.dryga.com/integrations.html)
