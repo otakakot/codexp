@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "cache_ttl_seconds": 300,
+  "switch_threshold": 0.2,
+  "history_scale_bytes": 12000,
+  "switch_weights": {
+    "fast": 2,
+    "standard": 1,
+    "high": 0.75,
+    "max": 0.5
+  },
+  "cost_weights": {
+    "fast": 0.7,
+    "standard": 0.4,
+    "high": 0.2,
+    "max": 0.1
+  },
+  "rules": [
+    {
+      "id": "fast",
+      "levels": ["fast"],
+      "pattern": "single",
+      "root": {"model": "$efficient", "effort": "low"}
+    },
+    {
+      "id": "conversation",
+      "levels": ["high", "max"],
+      "max": {"code_gen": 0.2, "debugging": 0.2, "tool_use": 0.2},
+      "pattern": "single",
+      "root": {"model": "$selected"}
+    },
+    {
+      "id": "max-design",
+      "levels": ["max"],
+      "min": {"reasoning": 0.8},
+      "pattern": "critique",
+      "root": {"model": "$selected"},
+      "critics": [{"model": "$critics"}]
+    },
+    {
+      "id": "high-design",
+      "levels": ["high"],
+      "min": {"reasoning": 0.85, "code_gen": 0.65},
+      "pattern": "critique",
+      "root": {"model": "$selected"},
+      "critics": [{"model": "$critics"}]
+    },
+    {
+      "id": "debug",
+      "levels": ["high", "max"],
+      "min": {"debugging": 0.65},
+      "pattern": "cascade",
+      "root": {"model": "$selected"},
+      "draft": {"model": "$efficient", "effort": "low"},
+      "judge": {"model": "$selected"}
+    },
+    {
+      "id": "implement",
+      "levels": ["high", "max"],
+      "min": {"code_gen": 0.75},
+      "pattern": "cascade",
+      "root": {"model": "$selected"},
+      "draft": {"model": "$efficient", "effort": "low"},
+      "judge": {"model": "$selected"}
+    },
+    {
+      "id": "local-routine",
+      "levels": ["standard"],
+      "max": {"reasoning": 0.3, "code_gen": 0.3, "debugging": 0.3, "tool_use": 0.3},
+      "pattern": "single",
+      "root": {"model": "$local"}
+    },
+    {
+      "id": "direct",
+      "levels": ["standard", "high", "max"],
+      "pattern": "single",
+      "root": {"model": "$selected"}
+    }
+  ]
+}
