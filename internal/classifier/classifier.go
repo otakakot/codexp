@@ -1,4 +1,4 @@
-package main
+package classifier
 
 import (
 	"context"
@@ -11,27 +11,27 @@ import (
 	"strings"
 )
 
-type choice struct {
+type Choice struct {
 	Value       string `json:"value"`
 	Name        string `json:"name,omitempty"`
 	Description string `json:"description,omitempty"`
 }
 
-type routeInput struct {
+type Input struct {
 	Prompt       string   `json:"prompt"`
 	History      []string `json:"recent_user_messages,omitempty"`
 	CurrentModel string   `json:"current_model"`
-	Models       []choice `json:"available_models"`
+	Models       []Choice `json:"available_models"`
 }
 
-type decision struct {
+type Decision struct {
 	Model  string `json:"model"`
 	Effort string `json:"effort"`
 }
 
-type classifier struct {
-	executable string
-	model      string
+type Client struct {
+	Executable string
+	Model      string
 }
 
 const routingInstructions = `Select the Codex execution model and reasoning effort for the next coding-agent turn.
@@ -44,10 +44,10 @@ Return the structured decision only. Do not perform the requested task or use to
 Input:
 `
 
-func (c classifier) choose(ctx context.Context, input routeInput) (decision, error) {
+func (c Client) Choose(ctx context.Context, input Input) (Decision, error) {
 	dir, err := os.MkdirTemp("", "codexp-classifier-")
 	if err != nil {
-		return decision{}, err
+		return Decision{}, err
 	}
 	defer os.RemoveAll(dir)
 
@@ -63,11 +63,11 @@ func (c classifier) choose(ctx context.Context, input routeInput) (decision, err
 		},
 	})
 	if err != nil {
-		return decision{}, err
+		return Decision{}, err
 	}
 	schemaPath := filepath.Join(dir, "route.schema.json")
 	if err := os.WriteFile(schemaPath, schema, 0600); err != nil {
-		return decision{}, err
+		return Decision{}, err
 	}
 	outputPath := filepath.Join(dir, "route.json")
 	args := []string{
@@ -78,32 +78,32 @@ func (c classifier) choose(ctx context.Context, input routeInput) (decision, err
 		"--disable", "multi_agent", "--disable", "multi_agent_v2", "--disable", "memories",
 		"--output-schema", schemaPath, "--output-last-message", outputPath,
 	}
-	if c.model != "" {
-		args = append(args, "--model", c.model)
+	if c.Model != "" {
+		args = append(args, "--model", c.Model)
 	}
 	args = append(args, "-")
 	payload, err := json.Marshal(input)
 	if err != nil {
-		return decision{}, err
+		return Decision{}, err
 	}
-	cmd := exec.CommandContext(ctx, c.executable, args...)
-	cmd.Env = subscriptionEnv(os.Environ())
+	cmd := exec.CommandContext(ctx, c.Executable, args...)
+	cmd.Env = SubscriptionEnv(os.Environ())
 	cmd.Stdin = strings.NewReader(routingInstructions + string(payload))
 	if err := cmd.Run(); err != nil {
-		return decision{}, fmt.Errorf("Codex classifier exited: %w", err)
+		return Decision{}, fmt.Errorf("Codex classifier exited: %w", err)
 	}
 	data, err := os.ReadFile(outputPath)
 	if err != nil {
-		return decision{}, errors.New("classifier output is missing")
+		return Decision{}, errors.New("classifier output is missing")
 	}
-	var result decision
+	var result Decision
 	if json.Unmarshal(data, &result) != nil || result.Model == "" {
-		return decision{}, errors.New("classifier returned an invalid decision")
+		return Decision{}, errors.New("classifier returned an invalid decision")
 	}
 	return result, nil
 }
 
-func subscriptionEnv(env []string) []string {
+func SubscriptionEnv(env []string) []string {
 	filtered := make([]string, 0, len(env))
 	for _, entry := range env {
 		key, _, _ := strings.Cut(entry, "=")

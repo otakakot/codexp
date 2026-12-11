@@ -11,13 +11,17 @@ ACP client ── ACP ── codexp ── ACP ── codex-acp ── Codex
 
 You need Go 1.26 or later, the Codex CLI, and `codex-acp`. The module specifies Go toolchain 1.27.5; the Go command may download it automatically. The npm distribution also requires Node.js. [codex-acp installation](https://github.com/agentclientprotocol/codex-acp)
 
+From the repository root, run:
+
 ```sh
-go build -o bin/codexp .
+go install .
 npm install -g @agentclientprotocol/codex-acp
 codex login
 ```
 
-Register `codexp` as a custom agent in an ACP client that supports launching local agents over standard input and output. Replace the placeholder paths with absolute paths.
+Go installs `codexp` in the directory printed by `go env GOBIN`. If that output is empty, use the `bin` directory under the first path printed by `go env GOPATH` (typically `$HOME/go/bin`).
+
+Register `codexp` as a custom agent in an ACP client that supports launching local agents over standard input and output. Use the absolute path to the installed binary.
 
 ### Zed configuration example
 
@@ -28,7 +32,7 @@ Add the `CodexP` entry under `agent_servers` in your Zed settings. Then select *
   "agent_servers": {
     "CodexP": {
       "type": "custom",
-      "command": "/absolute/path/to/bin/codexp",
+      "command": "/absolute/path/to/go/bin/codexp",
       "args": [
         "--adapter", "/absolute/path/to/codex-acp",
         "--codex", "/absolute/path/to/codex"
